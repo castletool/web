@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { CI, ColorField, IconButton, InfoNote, MI, Minor, PillButton, TextAction, confirmDialog, showDialog, contrastBg } from "@/components/widgets";
+import { CI, ColorField, NumberBox, IconButton, InfoNote, MI, Minor, PillButton, TextAction, confirmDialog, showDialog, contrastBg } from "@/components/widgets";
 import { LogView } from "@/components/LogView";
 import { openImportDialog } from "@/components/ImportDialog";
 import { BlueprintIcon } from "./Card";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BG, MAJOR, MINOR1, SEP } from "@/lib/theme";
 import { useApp, cardOf, editQuick, editAsync, ensureOnline, toast, back, nav, setSetting, useApp as _u, get } from "@/lib/store";
 import * as ops from "@/lib/ops";
@@ -35,7 +36,7 @@ export function BlueprintView({ deckId, cardId, entryId }: P) {
   useApp();
   const rc = cardOf(deckId, cardId), bp = rc ? ops.libraryOf(rc)[entryId] : undefined;
   const [tab, setTab] = useState<Tab>("media");
-  useEffect(() => { if (rc && !bp) back(); }, [rc, bp]);      // e.g. undo removed this blueprint
+  useEffect(() => { if (rc && !bp) back(); }, [rc, bp]);       
   if (!rc || !bp) return <div />;
   const isText = !!ops.textComponent(bp), name = ops.blueprintTitle(bp, entryId);
   const tabBtn = (key: Tab, label: string, icon: string) => {
@@ -64,8 +65,6 @@ export function BlueprintView({ deckId, cardId, entryId }: P) {
 
 const LogBox = () => { const { devMode } = useApp(); return devMode ? <div className="mt-3.5 flex flex-col gap-1"><Minor size={11}>Activity</Minor><LogView height={110} /></div> : null; };
 
-/** Pick media, inspect it, open the import dialog. `before` runs once a usable file is chosen (the art editor saves its edits there),
- *  `done` after the import went through. */
 export async function startMediaImport(deckId: string, cardId: string, entryId: string, target: string, hooks: { before?: () => Promise<boolean>; done?: () => void } = {}) {
   const picked = await pickFiles(MEDIA_EXTS);
   if (!picked.length) return;
@@ -79,7 +78,6 @@ export async function startMediaImport(deckId: string, cardId: string, entryId: 
   openImportDialog({ deckId, cardId, entryId, file: f, info, layer: target, onImported: hooks.done });
 }
 
-// ── MEDIA ──────────────────────────────────────────────────────────────
 function MediaPanel({ deckId, cardId, entryId }: P) {
   const { legacyEditor } = useApp();
   const rc = cardOf(deckId, cardId)!, bp = ops.libraryOf(rc)[entryId], d2 = d2Of(bp), has = !!d2 && frameCount(d2) > 0;
@@ -183,7 +181,7 @@ function useWidth() {
 }
 const ALIGN_ICON: Record<string, string> = { "top,left": "arrow_insert", "top,center": "arrow_upward", "top,right": "arrow_outward", "middle,left": "arrow_back", "middle,center": "center_focus_weak", "middle,right": "arrow_forward", "bottom,left": "arrow_insert", "bottom,center": "arrow_downward", "bottom,right": "arrow_outward" };
 function AlignIcon({ v, h, color }: { v: string; h: string; color: string }) {
-  const flip = v === "bottom" && (h === "left" || h === "right");     // mirrored upside down
+  const flip = v === "bottom" && (h === "left" || h === "right");      
   return <span style={{ display: "inline-block", transform: flip ? "scaleY(-1)" : undefined }}><MI name={ALIGN_ICON[`${v},${h}`]} size={26} color={color} /></span>;
 }
 const title1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -226,14 +224,83 @@ function TextPanel({ deckId, cardId, entryId }: P) {
   );
 }
 
-// ── MUSIC ──────────────────────────────────────────────────────────────
-/** Volume offset slider of the MIDI import dialog: -127..127, 0 = the file's own velocities. */
-function MidiVolume({ onChange }: { onChange: (v: number) => void }) {
-  const [v, setV] = useState(0);
+interface MidiChoice { v: number; long: boolean; step: number; decay: boolean }
+function MidiSettings({ choice }: { choice: MidiChoice }) {
+  const [v, setV] = useState(choice.v), [long, setLong] = useState(choice.long), [step, setStep] = useState(choice.step), [decay, setDecay] = useState(choice.decay);
   return (
-    <div className="flex flex-col gap-2">
-      <div className="text-sm" style={{ color: MINOR1 }}>{v ? `Volume offset: ${v > 0 ? "+" : ""}${v}` : "Volume offset: 0"}</div>
-      <Slider min={VOLUME_OFFSET_MIN} max={VOLUME_OFFSET_MAX} step={1} value={[v]} onValueChange={(x) => { const n = clampVolumeOffset(x[0]); setV(n); onChange(n); }} />
+    <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-2">
+        <div className="text-sm" style={{ color: MINOR1 }}>{v ? `Volume offset: ${v > 0 ? "+" : ""}${v}` : "Volume offset: 0"}</div>
+        <Slider min={VOLUME_OFFSET_MIN} max={VOLUME_OFFSET_MAX} step={1} value={[v]} onValueChange={(x) => { const n = clampVolumeOffset(x[0]); setV(n); choice.v = n; }} />
+      </div>
+      <div className="flex items-center"><span className="flex-1 text-sm">Long notes</span><Switch checked={long} onCheckedChange={(c) => { setLong(c); choice.long = c; }} /></div>
+      <NumberBox label="Steps between long notes" value={step} minimum={1} enabled={long} width={260}
+        onChange={(t) => { const n = Math.max(1, Math.round(Number(t)) || 1); setStep(n); choice.step = n; }} />
+      <div className="flex items-center" style={{ opacity: long ? 1 : 0.4 }}><span className="flex-1 text-sm">Decay long notes</span><Switch checked={decay} disabled={!long} onCheckedChange={(c) => { setDecay(c); choice.decay = c; }} /></div>
+    </div>
+  );
+}
+
+const TONES: [string, string][] = [["sine", "Sine"], ["square", "Square"], ["sawtooth", "Sawtooth"], ["noise", "Noise"]];
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+/** Tone settings of one tonal instrument: tone type, attack, release, octave and note (Castle's "midiNote"; 48 = C3). */
+function InstrumentRow({ deckId, cardId, entryId, index, track }: P & { index: number; track: any }) {
+  const sample = track.instrument.sample, midi = Math.max(0, Math.min(127, Math.round(+(sample.midiNote ?? 48))));
+  const [attack, setAttack] = useState(+(sample.attack ?? 0)), [release, setRelease] = useState(+(sample.release ?? 0.3));
+  const timer = useRef<number | null>(null);
+  const octave = Math.floor(midi / 12) - 1, note = midi % 12;
+  const commit = (patch: Record<string, any>) => {
+    void editQuick(deckId, cardId, (rc) => {
+      const m = ops.components(ops.libraryOf(rc)[entryId]).Music, t = m?.song?.tracks?.[index];
+      if (!t?.instrument?.sample) throw new OpError("This instrument is gone.");
+      Object.assign(t.instrument.sample, patch);
+    });
+  };
+  const later = (patch: Record<string, any>) => { if (timer.current !== null) window.clearTimeout(timer.current); timer.current = window.setTimeout(() => commit(patch), 450); };
+  useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
+  const setMidi = (oct: number, n: number) => commit({ midiNote: Math.max(0, Math.min(127, (oct + 1) * 12 + n)) });
+  return (
+    <div className="flex flex-col gap-3.5 rounded-xl border p-3" style={{ borderColor: SEP }}>
+      <div className="truncate text-sm font-bold">{track.instrument.props?.name || `Instrument ${index + 1}`}</div>
+      <div className="relative">
+        <span className="pointer-events-none absolute -top-2 left-2 z-10 bg-black px-1 text-[12px]" style={{ color: MINOR1 }}>Tone type</span>
+        <Select value={sample.waveform || "sine"} onValueChange={(v) => commit({ waveform: v })}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>{TONES.map(([k, t]) => <SelectItem key={k} value={k}>{t}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <div className="flex flex-wrap gap-3.5">
+        <NumberBox label="Attack" value={attack} minimum={0} maximum={10} step={0.05} decimals={2} width={150}
+          onChange={(t) => { const n = Math.max(0, Math.min(10, parseFloat(t) || 0)); setAttack(n); later({ attack: n }); }} />
+        <NumberBox label="Release" value={release} minimum={0} maximum={10} step={0.05} decimals={2} width={150}
+          onChange={(t) => { const n = Math.max(0, Math.min(10, parseFloat(t) || 0)); setRelease(n); later({ release: n }); }} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3.5">
+        <NumberBox label="Octave" value={octave} minimum={-1} maximum={9} width={150}
+          onChange={(t) => { const n = Math.max(-1, Math.min(9, Math.round(parseFloat(t)))); if (Number.isFinite(n)) setMidi(n, note); }} />
+        <div className="relative w-[100px]">
+          <span className="pointer-events-none absolute -top-2 left-2 z-10 bg-black px-1 text-[12px]" style={{ color: MINOR1 }}>Note</span>
+          <Select value={String(note)} onValueChange={(v) => setMidi(octave, Number(v))}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>{NOTE_NAMES.map((t, i) => <SelectItem key={t} value={String(i)}>{t}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Tonal instruments only: drums and non-tone samples are left out of the list. */
+function InstrumentEditor({ deckId, cardId, entryId, music }: P & { music: any }) {
+  const rows = ((music?.song?.tracks || []) as any[]).map((track, index) => ({ track, index }))
+    .filter(({ track }) => track?.instrument?.type !== "drums" && track?.instrument?.sample && (track.instrument.sample.type ?? "tone") === "tone");
+  if (!rows.length) return null;
+  const sig = (t: any) => [t.instrument.sample.waveform, t.instrument.sample.attack, t.instrument.sample.release, t.instrument.sample.midiNote].join("|");
+  return (
+    <div className="mt-2 flex flex-col gap-2.5">
+      <Minor size={12}>Instruments</Minor>
+      {rows.map(({ track, index }) => <InstrumentRow key={`${index}:${sig(track)}`} {...{ deckId, cardId, entryId }} index={index} track={track} />)}
     </div>
   );
 }
@@ -243,13 +310,13 @@ function MusicPanel({ deckId, cardId, entryId }: P) {
   const upload = async () => {
     const f = await pickFile(["mid", "midi", "smf"]);
     if (!f) return;
-    const run = async (volumeOffset: number) => {
-      const res = await editAsync(deckId, cardId, "Importing MIDI", (task, c, rec) => ops.importMidi({ rc: c, rec, entryId }, f, task, volumeOffset));
+    const run = async (volumeOffset: number, long: { enabled: boolean; step: number; decay: boolean }) => {
+      const res = await editAsync(deckId, cardId, "Importing MIDI", (task, c, rec) => ops.importMidi({ rc: c, rec, entryId }, f, task, volumeOffset, long));
       if (res) toast("MIDI imported.");
     };
-    const chosen = { v: 0 };
-    showDialog("Import MIDI", () => <MidiVolume onChange={(v) => { chosen.v = v; }} />, {
-      actions: (close) => <TextAction label="Import" onClick={() => { close(); void run(clampVolumeOffset(chosen.v)); }} />,
+    const chosen: MidiChoice = { v: 0, long: false, step: 1, decay: false };
+    showDialog("Import MIDI", () => <MidiSettings choice={chosen} />, {
+      actions: (close) => <TextAction label="Import" onClick={() => { close(); void run(clampVolumeOffset(chosen.v), { enabled: chosen.long, step: chosen.step, decay: chosen.decay }); }} />,
     });
   };
   const download = () => {
@@ -279,7 +346,8 @@ function MusicPanel({ deckId, cardId, entryId }: P) {
       {music && st ? <>
         <Minor size={12}>{`${st.tracks} track${st.tracks !== 1 ? "s" : ""} · ${st.notes.toLocaleString("en-US")} notes · ${+bpm.toPrecision(12)} BPM`}</Minor>
         <PianoRoller music={music} bpm={bpm} />
-        <InfoNote>Non-tonal samples aren't implemented</InfoNote>
+        <InstrumentEditor {...{ deckId, cardId, entryId }} music={music} />
+        <Minor size={12} className="block leading-relaxed">This music preview isn't fully accurate to the Castle app. Instruments, claps, other drums and mixing may sound different.</Minor>
       </> : <div className="flex h-[120px] items-center justify-center"><CI name="music" size={30} color={MINOR1} /></div>}
       <div className="mt-3.5 flex"><PillButton label="Upload" filled icon={<CI name="upload" size={18} color={BG} />} onClick={() => void upload()} /></div>
       {music && ops.hasMusic(bp) && (

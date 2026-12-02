@@ -4,3 +4,17 @@ dist/
 .DS_Store
 android/
 resources/
+
+.ctw-backups/
+*.backup
+*.before-syntax-fix
+*.bak
+*.orig
+.env
+.env.*
+!.env.example
+!.env.sample
+*.local
+__pycache__/
+
+*.backup-*

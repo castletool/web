@@ -1,4 +1,3 @@
-// MIDI → Castle music (port of CTA's collect_midi_tracks / build_music).
 import { uuid } from "./uuid";
 import { parseMidi } from "midi-file";
 import { r5 } from "./drawing";
@@ -6,7 +5,6 @@ import { Prog, NOOP } from "./tasks";
 
 const DEFAULT_TEMPO = 500000;
 export const beatKey = (b: number) => b.toFixed(6);
-/** A random vibrant pattern color (any hue, saturation 70-100 %, lightness 30-70 %): one call per imported track. */
 function makeColor() {
   const h = Math.random() * 360, sat = 0.7 + Math.random() * 0.3, l = 0.3 + Math.random() * 0.4;
   const a = sat * Math.min(l, 1 - l), f = (n: number) => l - a * Math.max(-1, Math.min((n + h / 30) % 12 - 3, Math.min(9 - ((n + h / 30) % 12), 1)));
@@ -47,8 +45,6 @@ export function drumInstrument() {
 }
 
 interface Midi { header: { ticksPerBeat?: number }; tracks: any[][] }
-/** `song.mid.smf` is a normal MIDI file: read it as plain .mid first, and only if that fails look for the `MThd`
- *  header further in (a RIFF/RMID wrapper, say) and read it as a Standard MIDI File from there. */
 function parseMidiBytes(bytes: Uint8Array): any {
   try { return parseMidi(bytes); }
   catch (first) {
@@ -85,37 +81,47 @@ function tickScaler(map: [number, number][]) {
 }
 export const midiBpm = (mid: Midi) => 60_000_000 / tempoMap(mid)[0][1];
 
-interface Track { events: [number, number, number][]; program: number; isDrum: boolean }
+interface Track { events: [number, number, number, number?][]; program: number; isDrum: boolean }
 function collectTracks(mid: Midi): Track[] {
   const tpb = mid.header.ticksPerBeat!, scale = tickScaler(tempoMap(mid)), out: Track[] = [];
   for (const tr of mid.tracks) {
-    const events: Track["events"] = [], drums: Track["events"] = [], programs: Record<number, number> = {}, usage = new Map<string, number>();
+    const programs = new Array<number>(16).fill(0);
+    const groups = new Map<string, Track>(), held = new Map<string, [number, number, number, number?][]>();
     let abs = 0;
     for (const m of tr) {
       abs += m.deltaTime;
-      if (m.type === "programChange") programs[m.channel] = m.programNumber;
-      else if (m.type === "noteOn" && m.velocity > 0) {
-        const ev: [number, number, number] = [(scale(abs) / tpb) * 4, m.noteNumber, m.velocity];
-        if (m.channel === 9) drums.push(ev);
-        else { events.push(ev); const k = m.channel + ":" + (programs[m.channel] ?? 0); usage.set(k, (usage.get(k) || 0) + 1); }
+      const ch = Number(m.channel ?? 0);
+      if (m.type === "programChange" && ch >= 0 && ch < 16) { programs[ch] = Math.max(0,Math.min(127,m.programNumber||0));continue; }
+      const isOff = m.type === "noteOff" || (m.type === "noteOn" && !(m.velocity > 0));
+      if (isOff) {   // closes the oldest open note of this key: its length is how long the note is held
+        const q = held.get(`${ch}:${m.noteNumber}`);
+        const ev = q?.shift();
+        if (ev) ev[3] = Math.max(0, (scale(abs)/tpb)*4 - ev[0]);
+        continue;
       }
+      if (m.type !== "noteOn") continue;
+      const drums = ch === 9, program = drums ? 0 : programs[ch] || 0;
+      const key = drums ? "drums" : `${ch}:${program}`;
+      if(!groups.has(key)) groups.set(key,{events:[],program,isDrum:drums});
+      const ev: [number, number, number, number?] = [(scale(abs)/tpb)*4,m.noteNumber,m.velocity];
+      groups.get(key)!.events.push(ev);
+      const hk = `${ch}:${m.noteNumber}`;
+      if (!held.has(hk)) held.set(hk, []);
+      held.get(hk)!.push(ev);
     }
-    if (events.length) {
-      let best = "", n = -1;
-      for (const [k, c] of usage) if (c > n) { n = c; best = k; }
-      out.push({ events, program: +best.split(":")[1], isDrum: false });
-    }
-    if (drums.length) out.push({ events: drums, program: 0, isDrum: true });
+    out.push(...groups.values());
   }
   return out;
 }
 
 export const VOLUME_OFFSET_MIN = -127, VOLUME_OFFSET_MAX = 127;
-/** The volume offset as an integer inside -127..127 (anything unreadable counts as 0). */
 export const clampVolumeOffset = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(VOLUME_OFFSET_MIN, Math.min(VOLUME_OFFSET_MAX, n)) : 0; };
 
-/** `volumeOffset` (-127..127) is added to the velocity of every tone note (result kept in 1..127). Drum hits carry no velocity, so they aren't affected. */
-export function buildMusic(mid: Midi, prog: Prog = NOOP, volumeOffset = 0) {
+/** Long notes: a note held for several steps is repeated every `step` steps while it is held. `decay` lowers the volume of each repeat by 10% of the note's own volume (stops at 0); otherwise repeats keep the volume of the note that owns them. */
+export interface LongNoteOptions { enabled: boolean; step: number; decay: boolean }
+export const LONG_DECAY = 0.1;
+
+export function buildMusic(mid: Midi, prog: Prog = NOOP, volumeOffset = 0, long?: LongNoteOptions) {
   const offset = clampVolumeOffset(volumeOffset);
   const tracks = collectTracks(mid), patterns: Record<string, any> = {}, castle: any[] = [];
   tracks.forEach((track, ti) => {
@@ -138,17 +144,26 @@ export function buildMusic(mid: Midi, prog: Prog = NOOP, volumeOffset = 0) {
       return;
     }
     const [waveform, attack, release] = programTone(track.program, false), by = new Map<number, [number, number][]>();
-    for (const [beat, note, vel] of track.events) {
-      const b = Math.round(beat * 1e9) / 1e9;
+    const stepLen = Math.max(1, Math.round(Number(long?.step) || 1));
+    for (const [beat, note, vel, dur] of track.events) {
+      const b = Math.round(beat * 1e9) / 1e9, v0 = offset ? Math.max(1, Math.min(127, vel + offset)) : vel, key = Math.min(127, note + 12);
       if (!by.has(b)) by.set(b, []);
-      by.get(b)!.push([Math.min(127, note + 12), offset ? Math.max(1, Math.min(127, vel + offset)) : vel]);
+      by.get(b)!.push([key, v0]);
+      if (!long?.enabled || !dur) continue;
+      for (let k = 1; k * stepLen < dur - 1e-6; k++) {
+        const vk = long.decay ? Math.round(v0 * (1 - LONG_DECAY * k)) : v0;
+        if (vk < 1) break;
+        const bk = Math.round((beat + k * stepLen) * 1e9) / 1e9;
+        if (!by.has(bk)) by.set(bk, []);
+        by.get(bk)!.push([key, vk]);
+      }
     }
     const notes: Record<string, any> = {};
     [...by.entries()].sort((a, b) => a[0] - b[0]).forEach(([b, ns]) => { notes[beatKey(b)] = ns.map(([key, vel]) => ({ key, vel })); });
     patterns[pid] = { patternId: pid, name: `t${ti}`, color: makeColor(), loop: "nextBar", loopLength: 0, notes };
     castle.push({
       instrument: {
-        type: "sampler", props: { name: "tone", muted: false, volume: 1 },
+        type: "sampler", props: { name: `MIDI ${track.program + 1}`, muted: false, volume: 1 },
         sample: { type: "tone", playbackRate: { value: 1 }, amplitude: { value: 1 }, pan: { value: 0 }, recordingUrl: "", uploadUrl: "", category: "random", seed: 1337, mutationSeed: 0, mutationAmount: 5, midiNote: 48, waveform, attack, release, wait: false },
       },
       sequence: { [beatKey(0)]: { patternId: pid, loop: false } },

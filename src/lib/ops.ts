@@ -6,7 +6,7 @@ import { OpError, applyDrawing, d2Of, drawFrame, makeCanvas, sceneBounds, layers
 import * as img from "./imaging";
 import { svgDims, svgToPathData, vectorDrawing, rasterizeSvg, needsFallbackColor, parseSvgFile, SVG_PPU } from "./svg";
 import { gatherMedia } from "./archive";
-import { readMidi, buildMusic, midiBpm, clampVolumeOffset } from "./midi";
+import { readMidi, buildMusic, midiBpm, clampVolumeOffset, type LongNoteOptions } from "./midi";
 import { attachAudio, attachPcm, pcmToMp3, stripAudioRules, canEncodeMp3 } from "./audio";
 import { renderMusic } from "./synth";
 import { Prog, NOOP } from "./tasks";
@@ -332,10 +332,10 @@ export async function importVideoSound(ctx: Ctx, file: File, prog: Prog): Promis
 }
 
 // ── MIDI → Music ───────────────────────────────────────────────────────
-export async function importMidi(ctx: Ctx, file: File, prog: Prog, volumeOffset = 0) {
+export async function importMidi(ctx: Ctx, file: File, prog: Prog, volumeOffset = 0, long?: LongNoteOptions) {
   let mid;
   try { mid = readMidi(new Uint8Array(await file.arrayBuffer())); } catch (e: any) { throw new OpError(`Could not read MIDI: ${e?.message || e}`); }
-  const music = buildMusic(mid, prog.sub(0, 0.95), clampVolumeOffset(volumeOffset));
+  const music = buildMusic(mid, prog.sub(0, 0.95), clampVolumeOffset(volumeOffset), long);
   log(`MIDI ready: ${Object.keys(music.song.patterns).length} patterns, ${music.song.tracks.length} tracks`);
   const actor = libraryOf(ctx.rc)[ctx.entryId];
   ensureComponents(actor).Music = music;

@@ -5,9 +5,8 @@ export const CASTLE_LINKS: [string, string][] = [
   ["Colophon", "https://castle.xyz/colophon"],
   ["Terms", "https://castle.xyz/terms"],
   ["Privacy", "https://castle.xyz/privacy_policy"],
-  ["Github", "https://github.com/MGoosePlayZ/castletool-web"],
+  ["Github", "https://github.com/castletooldev/wb"],
 ];
-// Same wording as CTA, except for how it refers to itself: CTA is an app, CTW is part of the Castletool suite.
 export const DISCLAIMER = "Castletool is an independent, unofficial suite. It is not affiliated with, endorsed by, or sponsored by Castle or Montarey's Coast, Inc.";
 
 export const validHex = (v: any, d = "#000000") => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);

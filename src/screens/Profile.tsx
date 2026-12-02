@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { CI } from "@/components/widgets";
 import { Avatar, Minor, PillButton, Separator, Title, TextAction } from "@/components/widgets";
 import { LogView } from "@/components/LogView";
 import { Switch } from "@/components/ui/switch";
@@ -37,6 +38,10 @@ export function ProfileScreen({ onSignedIn }: { onSignedIn?: () => void }) {
       <Separator />
       <div className="flex flex-col gap-2.5 p-3.5">
         <div className="flex items-center"><span className="flex-1 text-sm">Legacy layer view</span><Switch checked={app.legacyEditor} onCheckedChange={(v) => setSetting("legacy_editor", v)} /></div>
+        <div className="flex flex-wrap gap-2">
+          <PillButton label="FAQ" icon={<CI name="book" size={18} />} onClick={() => nav({ profile: false, faq: true, updates: false })} />
+          <PillButton label="Updates" icon={<CI name="book" size={18} />} onClick={() => nav({ profile: false, faq: false, updates: true })} />
+        </div>
         <div className="flex items-center"><span className="flex-1 text-sm">Developer mode</span><Switch checked={app.devMode} onCheckedChange={(v) => setSetting("dev_mode", v)} /></div>
         {app.devMode && <>
           <div className="relative w-[260px]">

@@ -10,6 +10,10 @@ import { CardBody } from "@/screens/Card";
 import { BlueprintView } from "@/screens/Blueprint";
 import { EditorScreen } from "@/screens/Editor";
 import { ProfileScreen } from "@/screens/Profile";
+import { SizeOptimizerPage } from "@/components/SizeOptimizer";
+import { FaqPage } from "@/screens/Faq";
+import { UpdatesPage, UpdatesPostPage } from "@/screens/Updates";
+import { back } from "@/lib/store";
 import { SignInScreen } from "@/screens/SignIn";
 import { useApp, loadLocal, initNavigation, refreshProfile, getSetting, nav, requestNav, signedIn, signOut } from "@/lib/store";
 import { isBlocked, cachedUserId } from "@/lib/tickets";
@@ -17,31 +21,35 @@ import { PillButton } from "@/components/widgets";
 import { SEP } from "@/lib/theme";
 import { IconButton, Avatar } from "@/components/widgets";
 import { cloneDialog } from "@/screens/Home";
+import { SelectionBar, useDeckSelection } from "@/lib/bulkDecks";
 
 const mq = typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)") : null;
 function useIsDesktop() {
   return useSyncExternalStore((cb) => { mq?.addEventListener("change", cb); return () => mq?.removeEventListener("change", cb); }, () => !!mq?.matches);
 }
 
-// ── mobile: the same screens, in the same order, as CTA ────────────────
 function Mobile() {
   const { nav: n } = useApp();
+  const picking = useDeckSelection().size > 0;
   useLeaveGuard(n.deckId, n.cardId);
   let bar: React.ReactNode, body: React.ReactNode;
-  if (n.profile) { bar = <TopBar title="Profile" left={<BackButton />} />; body = <ProfileScreen />; }
+  if (n.optimizer && n.deckId && n.cardId) { bar = null; body = <SizeOptimizerPage deckId={n.deckId} cardId={n.cardId} />; }
+  else if (n.faq) { bar = null; body = <FaqPage onBack={back} />; }
+  else if (n.updates && n.updatePost) { bar = <TopBar title="Updates" left={<BackButton />} />; body = <UpdatesPostPage slug={n.updatePost} />; }
+  else if (n.updates) { bar = <TopBar title="Updates" left={<BackButton />} />; body = <UpdatesPage />; }
+  else if (n.profile) { bar = <TopBar title="Profile" left={<BackButton />} />; body = <ProfileScreen />; }
   else if (n.deckId && n.cardId && n.bpId) { bar = <CardBar deckId={n.deckId} cardId={n.cardId} mode="blueprint" />; body = <BlueprintView deckId={n.deckId} cardId={n.cardId} entryId={n.bpId} />; }
   else if (n.deckId && n.cardId) { bar = <CardBar deckId={n.deckId} cardId={n.cardId} mode="card" />; body = <CardBody deckId={n.deckId} cardId={n.cardId} />; }
   else if (n.deckId) { bar = <TopBar title="Deck" left={<BackButton />} />; body = <DeckBody deckId={n.deckId} />; }
-  else { bar = <TopBar title="Decks" left={<CloneButton />} right={<ProfileButton />} />; body = <HomeBody />; }
+  else { bar = picking ? <SelectionBar /> : <TopBar title="Decks" left={<CloneButton />} right={<ProfileButton />} />; body = <HomeBody />; }
   return (
-    <div className="flex h-full flex-col" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <div className="ctw-mobile-page flex h-full flex-col" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
       {bar}
       <div className="min-h-0 flex-1">{body}</div>
     </div>
   );
 }
 
-// ── desktop: decks | cards | blueprints + editor ───────────────────────
 function PaneHeader({ title, left, right }: { title?: string; left?: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="flex h-12 shrink-0 items-center px-1.5">
@@ -55,13 +63,14 @@ const Empty = ({ icon }: { icon: string }) => <div className="flex h-full items-
 
 function Desktop() {
   const { nav: n } = useApp();
+  const picking = useDeckSelection().size > 0;
   useLeaveGuard(n.deckId, n.cardId);
   const hasCard = !!(n.deckId && n.cardId);
   return (
     <div className="flex h-full">
       <aside className="flex h-full w-[300px] shrink-0 flex-col border-r xl:w-[340px]" style={{ borderColor: SEP }}>
-        <PaneHeader title="Decks" left={<IconButton onClick={cloneDialog} tooltip="Clone a deck"><CI name="download2" size={22} /></IconButton>}
-          right={<IconButton size={44} tooltip="Profile" onClick={() => nav({ profile: true })}><Avatar size={36} /></IconButton>} />
+        {picking ? <SelectionBar /> : <PaneHeader title="Decks" left={<IconButton onClick={cloneDialog} tooltip="Clone a deck"><CI name="download2" size={22} /></IconButton>}
+          right={<IconButton size={44} tooltip="Profile" onClick={() => nav({ profile: true })}><Avatar size={36} /></IconButton>} />}
         <div className="min-h-0 flex-1"><HomeBody selectedDeckId={n.deckId} /></div>
       </aside>
       <section className="flex h-full w-[300px] shrink-0 flex-col border-r xl:w-[340px]" style={{ borderColor: SEP }}>
@@ -105,6 +114,22 @@ function BlockedScreen({ onSignOut }: { onSignOut: () => void }) {
   );
 }
 
+const BANNER_KEY = "ctw.keepAndroidOpenDismissed";
+/** One-time banner: shows until it is closed with the X, then never again. */
+function KeepAndroidOpenBanner() {
+  const [show, setShow] = useState(() => { try { return localStorage.getItem(BANNER_KEY) !== "1"; } catch { return true; } });
+  if (!show) return null;
+  const close = () => { try { localStorage.setItem(BANNER_KEY, "1"); } catch { /* ignore */ } setShow(false); };
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-b bg-black py-1.5 pl-3.5 pr-1.5" style={{ borderColor: SEP, paddingTop: "calc(env(safe-area-inset-top) + 6px)" }}>
+      <span className="min-w-0 flex-1 text-[13px]">
+        Android is closing up. <a href="https://keepandroidopen.org/" target="_blank" rel="noreferrer" className="font-bold underline">Learn more at keepandroidopen.org</a>
+      </span>
+      <IconButton size={36} tooltip="Close" onClick={close}><CI name="close" size={20} /></IconButton>
+    </div>
+  );
+}
+
 export function App() {
   const app = useApp(), desktop = useIsDesktop();
   const [blocked, setBlocked] = useState(false);
@@ -116,9 +141,12 @@ export function App() {
   if (blocked) return <div className="h-full w-full bg-black"><BlockedScreen onSignOut={() => { signOut(); setBlocked(false); }} /></div>;
   const needSignIn = !getSetting("onboarded") && !signedIn();
   return (
-    <div className="h-full w-full bg-black">
+    <div className="flex h-full w-full flex-col bg-black">
+      {app.loaded && !(app.nav.editor && app.nav.bpId) && <KeepAndroidOpenBanner />}
+      <div className="min-h-0 flex-1">
       {!app.loaded ? null : needSignIn ? <SignInScreen /> : desktop ? <Desktop /> : <Mobile />}
-      {/* the art editor covers the whole window; the screens under it stay as they were */}
+      </div>
+      { }
       {app.loaded && !needSignIn && app.nav.editor && app.nav.deckId && app.nav.cardId && app.nav.bpId && <EditorScreen key={app.nav.bpId} deckId={app.nav.deckId} cardId={app.nav.cardId} entryId={app.nav.bpId} />}
       <DialogHost />
       <ProgressOverlay />

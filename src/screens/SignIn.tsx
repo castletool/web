@@ -13,7 +13,8 @@ export function FooterLinks() {
         {CASTLE_LINKS.map(([label, url]) => (
           <a key={label} href={url} target="_blank" rel="noreferrer" className="rounded-lg px-2.5 py-2 text-[13px] font-medium hover:bg-accent" style={{ color: MAJOR }}>{label}</a>
         ))}
-        {TICKETS.siteUrl && <a href={TICKETS.siteUrl} target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); void openTicketSite(); }} className="rounded-lg px-2.5 py-2 text-[13px] font-medium hover:bg-accent" style={{ color: MAJOR }}>Need help?</a>}
+        {TICKETS.siteUrl && <a href={TICKETS.siteUrl} target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); void openTicketSite(); }} className="rounded-lg px-2.5 py-2 text-[13px] font-medium hover:bg-accent" style={{ color: MAJOR }}>Requests</a>}
+        <a href="https://castletool.github.io/docs" target="_blank" rel="noreferrer" className="rounded-lg px-2.5 py-2 text-[13px] font-medium hover:bg-accent" style={{ color: MAJOR }}>Docs</a>
       </div>
       <Minor size={11} className="text-center">{DISCLAIMER}</Minor>
     </div>
