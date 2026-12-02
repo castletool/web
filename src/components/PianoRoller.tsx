@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CI, InfoNote, Minor } from "@/components/widgets";
 import { Button } from "@/components/ui/button";
 import { BG, MAJOR, MINOR1 } from "@/lib/theme";
-import { LiveSynth } from "@/lib/synth";
-import { HM, RATIO, SM, buildModel, cellOf, drawRoller, maxScroll } from "@/lib/roller";
+import { LiveSynth, voicesFromMusic } from "@/lib/synth";
+import { HM, RATIO, SM, buildModel, cellOf, drawRoller, maxScroll, registerRoller } from "@/lib/roller";
 import { cn } from "@/lib/utils";
 
 const MAX_W = 560;
@@ -26,6 +26,13 @@ export function PianoRoller({ music, bpm }: { music: any; bpm: number }) {
   const S = useRef({ ox: 0, needle: 0, follow: true, mode: null as null | "pan" | "needle", wasPlaying: false, lastX: 0, dirty: true });
 
   useEffect(() => () => eng?.close(), [eng]);
+  // Instrument edits mutate `music` in place: push them into the running synth so the change is heard right away.
+  const voiceSig = JSON.stringify(voicesFromMusic(music).voices);
+  useEffect(() => { eng?.refresh(music); }, [eng, voiceSig]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => registerRoller(() => {
+    if (!eng) return;
+    eng.stop(); S.current.needle = 0; S.current.ox = 0; S.current.dirty = true; setPlaying(false);
+  }), [eng]);
   useEffect(() => {
     const el = host.current;
     if (!el) return;

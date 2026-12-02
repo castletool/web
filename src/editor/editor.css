@@ -68,7 +68,10 @@
 .ae .md{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.7);display:grid;place-items:center}
 .ae .box{background:var(--bg);border:1px solid var(--sp);border-radius:16px;padding:18px;width:min(86vw,340px);display:flex;flex-direction:column;gap:14px}
 .ae .box h3{font-size:16px}
-.ae .box .mh{display:flex;align-items:center;gap:10px}
+.ae .box .mh{display:flex;align-items:center;gap:6px;margin:-8px 0 -4px -8px}
+.ae .box .mh h3{font-size:18px;font-weight:700;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ae .b.xb{width:36px;height:36px;border:0;border-radius:50%}
+.ae .b.xb:active{background:#1a1a1a}
 .ae .mi{color:var(--mn);font-size:12px;word-break:break-all}
 .ae .box label.ck{display:flex;gap:10px;align-items:center}
 .ae .box .pill.o{background:var(--bg);color:var(--fg);border:1px solid var(--sp)}

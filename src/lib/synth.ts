@@ -130,6 +130,15 @@ export class LiveSynth {
     for (const n of this.notes) { const l = this.rawLen(n); maxLen = Math.max(maxLen, l); }
     this.duration = this.notes.length ? this.notes[this.notes.length - 1].t + maxLen + TAIL_SECONDS : 0;
   }
+  /** Re-read the instrument settings of `music` (tone, attack, release, note...) while playing: notes started from now on use them. */
+  refresh(music: any) {
+    const v = voicesFromMusic(music);
+    this.voices = v.voices; this.warnings = v.warnings;
+    this.bufs.clear();
+    let maxLen = 0;
+    for (const n of this.notes) maxLen = Math.max(maxLen, this.rawLen(n));
+    if (this.notes.length) this.duration = this.notes[this.notes.length - 1].t + maxLen + TAIL_SECONDS;
+  }
   private rawLen(n: NoteEv) { const v = this.voices[n.track]; return v.drums ? Math.max(0.05, +(v.params?.[DRUM_KEYS[n.key]?.[0]]?.decay ?? 0.2) * 1.3) : Math.max(0.05, v.attack + v.release); }
 
   get position(): number {

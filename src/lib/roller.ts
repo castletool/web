@@ -1,6 +1,11 @@
 // Piano roller model + drawing for the Music tab (read-only, scrolls horizontally; port of CTA's piano_roller.py).
 import { collectNotes, stepSeconds, trackColors, voicesFromMusic } from "./synth";
 
+const stoppers = new Set<() => void>();
+/** Stops every mounted piano roller (and rewinds it). Used when the music is about to be replaced. */
+export const stopRollers = () => stoppers.forEach((f) => f());
+export const registerRoller = (f: () => void) => { stoppers.add(f); return () => { stoppers.delete(f); }; };
+
 export const SM = 11;            // side margin: the needle handle may poke out of the box
 export const HM = 14;            // top margin: the handle sits half outside the box
 export const RATIO = 1.4;        // box height / width (7:5)

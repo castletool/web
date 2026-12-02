@@ -2,6 +2,14 @@ import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { cn } from "@/lib/utils";
 
+/** Plain down chevron (no tail). Pass a rotate class to flip it: `rotate-180`, or `group-data-[state=open]:rotate-180` inside a Radix trigger. */
+function Chevron({ className, size = 16 }: { className?: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true" className={cn("shrink-0 transition-transform duration-200", className)}><polyline points="6 9 12 15 18 9" /></svg>
+  );
+}
+
 const Select = SelectPrimitive.Root;
 const SelectValue = SelectPrimitive.Value;
 
@@ -12,13 +20,13 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between rounded-lg border border-input bg-transparent px-3 text-sm focus:outline-none focus:border-foreground disabled:opacity-50",
+      "group flex h-10 w-full items-center justify-between rounded-lg border border-input bg-transparent px-3 text-sm focus:outline-none focus:border-foreground disabled:opacity-50",
       className
     )}
     {...props}
   >
     {children}
-    <span className="text-muted-foreground" style={{ fontFamily: "CastleIcons", fontSize: 16 }}>{"\ue946"}</span>
+    <Chevron className="text-muted-foreground group-data-[state=open]:rotate-180" />
   </SelectPrimitive.Trigger>
 ));
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
@@ -61,4 +69,4 @@ const SelectItem = React.forwardRef<
 ));
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
-export { Select, SelectValue, SelectTrigger, SelectContent, SelectItem };
+export { Chevron, Select, SelectValue, SelectTrigger, SelectContent, SelectItem };

@@ -9,7 +9,7 @@ import { BlueprintIcon } from "./Card";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Chevron, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BG, MAJOR, MINOR1, SEP } from "@/lib/theme";
 import { useApp, cardOf, editQuick, editAsync, ensureOnline, toast, back, nav, setSetting, useApp as _u, get } from "@/lib/store";
 import * as ops from "@/lib/ops";
@@ -17,6 +17,7 @@ import { OpError, drawFrame, drawingInfo, frameCount, layerSummary, layersOf, d2
 import { IMAGE_EXTS, VIDEO_EXTS, VECTOR_EXTS, FONT_EXTS, AUDIO_EXTS } from "@/lib/imaging";
 import { musicStats } from "@/lib/synth";
 import { PianoRoller } from "@/components/PianoRoller";
+import { stopRollers } from "@/lib/roller";
 import { AUDIO_SPEEDS, audioUrls } from "@/lib/audio";
 import { VOLUME_OFFSET_MIN, VOLUME_OFFSET_MAX, clampVolumeOffset } from "@/lib/midi";
 import { pickFile, pickFiles, saveBlob } from "@/lib/pick";
@@ -245,7 +246,7 @@ const TONES: [string, string][] = [["sine", "Sine"], ["square", "Square"], ["saw
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 /** Tone settings of one tonal instrument: tone type, attack, release, octave and note (Castle's "midiNote"; 48 = C3). */
-function InstrumentRow({ deckId, cardId, entryId, index, track }: P & { index: number; track: any }) {
+function InstrumentRow({ deckId, cardId, entryId, index, track, open, onToggle }: P & { index: number; track: any; open: boolean; onToggle: () => void }) {
   const sample = track.instrument.sample, midi = Math.max(0, Math.min(127, Math.round(+(sample.midiNote ?? 48))));
   const [attack, setAttack] = useState(+(sample.attack ?? 0)), [release, setRelease] = useState(+(sample.release ?? 0.3));
   const timer = useRef<number | null>(null);
@@ -261,8 +262,12 @@ function InstrumentRow({ deckId, cardId, entryId, index, track }: P & { index: n
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
   const setMidi = (oct: number, n: number) => commit({ midiNote: Math.max(0, Math.min(127, (oct + 1) * 12 + n)) });
   return (
-    <div className="flex flex-col gap-3.5 rounded-xl border p-3" style={{ borderColor: SEP }}>
-      <div className="truncate text-sm font-bold">{track.instrument.props?.name || `Instrument ${index + 1}`}</div>
+    <div className="flex flex-col rounded-xl border" style={{ borderColor: SEP }}>
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-2 rounded-xl px-3 py-3 text-left">
+        <span className="min-w-0 flex-1 truncate text-sm font-bold">{track.instrument.props?.name || `Instrument ${index + 1}`}</span>
+        <Chevron className={cn("text-muted-foreground", open && "rotate-180")} />
+      </button>
+      {open && <div className="flex flex-col gap-3.5 px-3 pb-3 pt-1.5">
       <div className="relative">
         <span className="pointer-events-none absolute -top-2 left-2 z-10 bg-black px-1 text-[12px]" style={{ color: MINOR1 }}>Tone type</span>
         <Select value={sample.waveform || "sine"} onValueChange={(v) => commit({ waveform: v })}>
@@ -287,6 +292,7 @@ function InstrumentRow({ deckId, cardId, entryId, index, track }: P & { index: n
           </Select>
         </div>
       </div>
+      </div>}
     </div>
   );
 }
@@ -295,12 +301,14 @@ function InstrumentRow({ deckId, cardId, entryId, index, track }: P & { index: n
 function InstrumentEditor({ deckId, cardId, entryId, music }: P & { music: any }) {
   const rows = ((music?.song?.tracks || []) as any[]).map((track, index) => ({ track, index }))
     .filter(({ track }) => track?.instrument?.type !== "drums" && track?.instrument?.sample && (track.instrument.sample.type ?? "tone") === "tone");
+  const [openIdx, setOpenIdx] = useState<Set<number>>(() => new Set());   // lives here: rows remount whenever their settings change
+  const toggle = (i: number) => setOpenIdx((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   if (!rows.length) return null;
   const sig = (t: any) => [t.instrument.sample.waveform, t.instrument.sample.attack, t.instrument.sample.release, t.instrument.sample.midiNote].join("|");
   return (
     <div className="mt-2 flex flex-col gap-2.5">
       <Minor size={12}>Instruments</Minor>
-      {rows.map(({ track, index }) => <InstrumentRow key={`${index}:${sig(track)}`} {...{ deckId, cardId, entryId }} index={index} track={track} />)}
+      {rows.map(({ track, index }) => <InstrumentRow key={`${index}:${sig(track)}`} {...{ deckId, cardId, entryId }} index={index} track={track} open={openIdx.has(index)} onToggle={() => toggle(index)} />)}
     </div>
   );
 }
@@ -310,6 +318,7 @@ function MusicPanel({ deckId, cardId, entryId }: P) {
   const upload = async () => {
     const f = await pickFile(["mid", "midi", "smf"]);
     if (!f) return;
+    stopRollers();
     const run = async (volumeOffset: number, long: { enabled: boolean; step: number; decay: boolean }) => {
       const res = await editAsync(deckId, cardId, "Importing MIDI", (task, c, rec) => ops.importMidi({ rc: c, rec, entryId }, f, task, volumeOffset, long));
       if (res) toast("MIDI imported.");
