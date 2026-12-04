@@ -4,7 +4,7 @@ import { defineConfig } from "vite";
 import { castleShareResolver } from "./scripts/castle-share-resolver.mjs";
 
 export default defineConfig({
-  base: "./",
+  base: '/',
   plugins: [react(), castleShareResolver()],
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   build: { chunkSizeWarningLimit: 2000 },
