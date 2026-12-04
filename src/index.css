@@ -246,3 +246,10 @@ html.ctw-opt-back body #root {
     animation-duration: .01ms !important;
   }
 }
+
+/* Companion speech bubble */
+@keyframes oc-pop { from { opacity: 0; transform: translateY(10px) scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes oc-unpop { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(.85); } }
+.oc-bubble { transform-origin: 85% 100%; animation: oc-pop 220ms cubic-bezier(.2,1.2,.4,1) both; }
+.oc-bubble-out { animation: oc-unpop 160ms ease-in both; }
+@media (prefers-reduced-motion: reduce) { .oc-root { transition: none !important; } .oc-bubble, .oc-bubble-out { animation: none; } }

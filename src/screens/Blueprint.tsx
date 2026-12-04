@@ -15,7 +15,7 @@ import { useApp, cardOf, editQuick, editAsync, ensureOnline, toast, back, nav, s
 import * as ops from "@/lib/ops";
 import { OpError, drawFrame, drawingInfo, frameCount, layerSummary, layersOf, d2Of, deleteLayer, moveLayer, renameLayer, makeCanvas, sceneBounds, NEW } from "@/lib/drawing";
 import { IMAGE_EXTS, VIDEO_EXTS, VECTOR_EXTS, FONT_EXTS, AUDIO_EXTS } from "@/lib/imaging";
-import { musicStats } from "@/lib/synth";
+import { musicStats, trackColors } from "@/lib/synth";
 import { PianoRoller } from "@/components/PianoRoller";
 import { stopRollers } from "@/lib/roller";
 import { AUDIO_SPEEDS, audioUrls } from "@/lib/audio";
@@ -246,7 +246,7 @@ const TONES: [string, string][] = [["sine", "Sine"], ["square", "Square"], ["saw
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 /** Tone settings of one tonal instrument: tone type, attack, release, octave and note (Castle's "midiNote"; 48 = C3). */
-function InstrumentRow({ deckId, cardId, entryId, index, track, open, onToggle }: P & { index: number; track: any; open: boolean; onToggle: () => void }) {
+function InstrumentRow({ deckId, cardId, entryId, index, track, color, open, onToggle }: P & { index: number; track: any; color: string; open: boolean; onToggle: () => void }) {
   const sample = track.instrument.sample, midi = Math.max(0, Math.min(127, Math.round(+(sample.midiNote ?? 48))));
   const [attack, setAttack] = useState(+(sample.attack ?? 0)), [release, setRelease] = useState(+(sample.release ?? 0.3));
   const timer = useRef<number | null>(null);
@@ -264,6 +264,7 @@ function InstrumentRow({ deckId, cardId, entryId, index, track, open, onToggle }
   return (
     <div className="flex flex-col rounded-xl border" style={{ borderColor: SEP }}>
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-2 rounded-xl px-3 py-3 text-left">
+        <span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ background: color }} />
         <span className="min-w-0 flex-1 truncate text-sm font-bold">{track.instrument.props?.name || `Instrument ${index + 1}`}</span>
         <Chevron className={cn("text-muted-foreground", open && "rotate-180")} />
       </button>
@@ -301,6 +302,7 @@ function InstrumentRow({ deckId, cardId, entryId, index, track, open, onToggle }
 function InstrumentEditor({ deckId, cardId, entryId, music }: P & { music: any }) {
   const rows = ((music?.song?.tracks || []) as any[]).map((track, index) => ({ track, index }))
     .filter(({ track }) => track?.instrument?.type !== "drums" && track?.instrument?.sample && (track.instrument.sample.type ?? "tone") === "tone");
+  const colors = trackColors(music);   // same colors the piano roller uses for each track
   const [openIdx, setOpenIdx] = useState<Set<number>>(() => new Set());   // lives here: rows remount whenever their settings change
   const toggle = (i: number) => setOpenIdx((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   if (!rows.length) return null;
@@ -308,7 +310,7 @@ function InstrumentEditor({ deckId, cardId, entryId, music }: P & { music: any }
   return (
     <div className="mt-2 flex flex-col gap-2.5">
       <Minor size={12}>Instruments</Minor>
-      {rows.map(({ track, index }) => <InstrumentRow key={`${index}:${sig(track)}`} {...{ deckId, cardId, entryId }} index={index} track={track} open={openIdx.has(index)} onToggle={() => toggle(index)} />)}
+      {rows.map(({ track, index }) => <InstrumentRow key={`${index}:${sig(track)}`} {...{ deckId, cardId, entryId }} index={index} track={track} color={colors[index] || "#ffffff"} open={openIdx.has(index)} onToggle={() => toggle(index)} />)}
     </div>
   );
 }

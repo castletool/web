@@ -2,6 +2,7 @@ import { TopBar, BackButton } from "@/components/TopBar";
 import { nav, back } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DiskUsagePie } from "./DiskUsagePie";
+import { Chevron } from "@/components/ui/select";
 import { PillButton } from "@/components/widgets";
 import { editQuick, useApp } from "@/lib/store";
 import { SCENE_UPLOAD_LIMIT } from "@/lib/api";
@@ -19,7 +20,7 @@ const noSpace = (n:number) => `${n.toLocaleString("en-US")}`;
 function ModeButton({mode,selected,onClick}:{mode:Preset;selected:boolean;onClick:()=>void}){
   const v=PRESETS[mode];
   return <button type="button" disabled={false} onClick={onClick} aria-pressed={selected}
-    className={`w-full rounded-full border px-5 py-3 text-left transition-colors ${selected?"border-white bg-white text-black":"border-zinc-700 bg-black hover:border-zinc-500"}`}>
+    className={`w-full rounded-xl border px-5 py-3 text-left transition-colors ${selected?"border-white bg-white text-black":"border-zinc-700 bg-black hover:border-zinc-500"}`}>
     <div className={`mb-1 text-sm font-semibold ${selected?"text-black":"text-white"}`}>{v.name}</div>
     <div className={`text-xs leading-relaxed ${selected?"text-black":"text-zinc-400"}`}>{v.description}</div>
   </button>;
@@ -137,9 +138,12 @@ function Optimizer({deckId,cardId}:{deckId:string;cardId:string}){
       <p className="text-xs text-zinc-400">Saved in your local deck. Use Castletool's normal Save when ready to upload.</p>
     </div>}
     <PillButton label={busy?"Optimizing...":`Optimize ${scope==="deck"?"entire deck":"current card"}`} filled disabled={busy||!cards.length} onClick={()=>void optimize()}/>
-    <details open={customPythonOpen} onToggle={e=>setCustomPythonOpen((e.currentTarget as HTMLDetailsElement).open)} className={`border border-zinc-800 px-4 py-3 ${customPythonOpen?"rounded-2xl":"rounded-full"}`}><summary className="cursor-pointer font-medium text-zinc-300">Custom Python/WASM compressor</summary>
-      <p className="my-3 text-xs text-zinc-400">Write and run your own Python/WASM PNG optimization code. This is an advanced option alongside whole-project optimization. Only verified smaller images are used.</p>
-      {customPythonOpen&&<PythonPngOptimizer deckId={deckId} cardId={cardId}/>}</details>
+    <div className="rounded-2xl border border-zinc-800">
+      <button type="button" aria-expanded={customPythonOpen} onClick={()=>setCustomPythonOpen(o=>!o)} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left font-medium text-zinc-300"><span>Custom Python/WASM compressor</span><Chevron className={customPythonOpen?"rotate-180":""}/></button>
+      {customPythonOpen&&<div className="px-4 pb-4">
+        <p className="mb-3 text-xs text-zinc-400">Write and run your own Python/WASM PNG optimization code. This is an advanced option alongside whole-project optimization. Only verified smaller images are used.</p>
+        <PythonPngOptimizer deckId={deckId} cardId={cardId}/></div>}
+    </div>
   </div>;
 }
 

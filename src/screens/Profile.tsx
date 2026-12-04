@@ -8,6 +8,7 @@ import { FooterLinks, SignInForm } from "./SignIn";
 import { useApp, signOut, refreshProfile, setSetting, LOG_LEVELS, back, nav, get, set } from "@/lib/store";
 import { saveText } from "@/lib/pick";
 import { toast } from "@/lib/store";
+import { playOcEnableSound } from "@/components/Oc";
 import { APP_VERSION } from "@/lib/theme";
 
 function logText() {
@@ -42,6 +43,7 @@ export function ProfileScreen({ onSignedIn }: { onSignedIn?: () => void }) {
           <PillButton label="FAQ" icon={<CI name="book" size={18} />} onClick={() => nav({ profile: false, faq: true, updates: false })} />
           <PillButton label="Updates" icon={<CI name="book" size={18} />} onClick={() => nav({ profile: false, faq: false, updates: true })} />
         </div>
+        {app.ocUnlocked && <div className="flex items-center"><span className="flex-1 text-sm">Companion</span><Switch checked={app.ocEnabled} onCheckedChange={(v) => { setSetting("oc_enabled", v); if (v) playOcEnableSound(); }} /></div>}
         <div className="flex items-center"><span className="flex-1 text-sm">Developer mode</span><Switch checked={app.devMode} onCheckedChange={(v) => setSetting("dev_mode", v)} /></div>
         {app.devMode && <>
           <div className="relative w-[260px]">

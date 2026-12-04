@@ -31,6 +31,8 @@ interface State {
   globalLoading: boolean;     
   tab: string;
   devMode: boolean;
+  ocUnlocked: boolean;
+  ocEnabled: boolean;        // secret companion (unlocked from the footer)
   legacyEditor: boolean;     // Media tab shows the old layer list instead of the art editor
   logLevel: number;
   logs: { t: number; level: number; msg: string }[];
@@ -59,6 +61,8 @@ let state: State = {
   tab: settings.tab || "RECENT",
   devMode: !!settings.dev_mode,
   legacyEditor: !!settings.legacy_editor,
+  ocUnlocked: !!settings.oc_unlocked,
+  ocEnabled: !!settings.oc_enabled,
   logLevel: settings.log_level ?? 1,
   logs: [],
   nav: { deckId: null, cardId: null, bpId: null, profile: false },
@@ -92,6 +96,8 @@ export function setSetting(key: string, value: any) {
   saveSettings();
   if (key === "dev_mode") set({ devMode: !!value });
   if (key === "legacy_editor") set({ legacyEditor: !!value });
+  if (key === "oc_unlocked") set({ ocUnlocked: !!value });
+  if (key === "oc_enabled") set({ ocEnabled: !!value });
   if (key === "log_level") set({ logLevel: value });
   if (key === "experimental_mode") set({ rev: state.rev + 1 });
   if (key === "tab") set({ tab: value });

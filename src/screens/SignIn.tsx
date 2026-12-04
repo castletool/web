@@ -4,7 +4,15 @@ import { PillButton, Minor, Title } from "@/components/widgets";
 import { CASTLE_LINKS, DISCLAIMER, MAJOR } from "@/lib/theme";
 import { buttonVariants } from "@/components/ui/button";
 import { TICKETS, openTicketSite } from "@/lib/tickets";
-import { signInPassword, signInCastle, cancelLogin, setSetting, get, toast, type CastleLoginUi } from "@/lib/store";
+import { signInPassword, signInCastle, cancelLogin, setSetting, getSetting, get, toast, type CastleLoginUi } from "@/lib/store";
+
+let secretTaps = 0, secretAt = 0;
+/** Hidden: 7 quick taps on the disclaimer unlock the companion switch in Profile. */
+function secretTap() {
+  const now = Date.now();
+  secretTaps = now - secretAt > 1500 ? 1 : secretTaps + 1; secretAt = now;
+  if (secretTaps >= 7 && !getSetting("oc_unlocked")) { secretTaps = 0; setSetting("oc_unlocked", true); toast("Something unlocked in Profile."); }
+}
 
 export function FooterLinks() {
   return (
@@ -16,7 +24,7 @@ export function FooterLinks() {
         {TICKETS.siteUrl && <a href={TICKETS.siteUrl} target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); void openTicketSite(); }} className="rounded-lg px-2.5 py-2 text-[13px] font-medium hover:bg-accent" style={{ color: MAJOR }}>Requests</a>}
         <a href="https://castletool.github.io/docs" target="_blank" rel="noreferrer" className="rounded-lg px-2.5 py-2 text-[13px] font-medium hover:bg-accent" style={{ color: MAJOR }}>Docs</a>
       </div>
-      <Minor size={11} className="text-center">{DISCLAIMER}</Minor>
+      <Minor size={11} className="text-center" ><span onClick={secretTap}>{DISCLAIMER}</span></Minor>
     </div>
   );
 }

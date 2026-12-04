@@ -102,10 +102,6 @@ export async function decodeVideoWasm(file: File, opt: VideoWasmOptions): Promis
   if (!Number.isFinite(start) || start < 0 ||
       (seconds !== null && (!Number.isFinite(seconds) || seconds <= 0)))
     throw new Error("Choose a valid video start and length.");
-  const projectedBytes = (seconds === null ? 0 : Math.ceil(seconds * fps)) * height * Math.ceil(height * 16 / 9) * 4;
-  if (projectedBytes > 112 * 1024 * 1024) {
-    throw new Error("The selected video frames would exceed a safe mobile memory budget at this quality. Import a shorter section, or choose a lower FPS. Resolution will not be changed automatically.");
-  }
   const {ff, urls} = await openEngine(p);
   const images: ImageBitmap[] = [];
   let input = "", mounted = false, wrote = false;

@@ -21,6 +21,7 @@ import { PillButton } from "@/components/widgets";
 import { SEP } from "@/lib/theme";
 import { IconButton, Avatar } from "@/components/widgets";
 import { cloneDialog } from "@/screens/Home";
+import { Oc } from "@/components/Oc";
 import { SelectionBar, useDeckSelection } from "@/lib/bulkDecks";
 
 const mq = typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)") : null;
@@ -149,6 +150,7 @@ export function App() {
       { }
       {app.loaded && !needSignIn && app.nav.editor && app.nav.deckId && app.nav.cardId && app.nav.bpId && <EditorScreen key={app.nav.bpId} deckId={app.nav.deckId} cardId={app.nav.cardId} entryId={app.nav.bpId} />}
       <DialogHost />
+      <Oc />
       <ProgressOverlay />
       <Toaster />
     </div>
